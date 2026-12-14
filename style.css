@@ -1,5 +1,4 @@
 
-
 /* 레이아웃: 태블릿 가로는 좌측 취향 입력 + 우측 동선 결과, 세로·폰은 위아래로 쌓음.
    동선은 지하철 노선도처럼 일차별 색 라인 위에 번호 역으로 표시. */
 :root{
@@ -106,6 +105,11 @@ input[type=range]{width:100%;height:44px;accent-color:var(--accent);margin:0}
 .tg span{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--surface2);color:var(--muted)}
 .tg span.w{background:transparent;border:1px solid var(--warn);color:var(--warn)}
 .mt{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted)}
+.why{margin-top:2px;font-size:13px;color:var(--muted)}
+.why summary{cursor:pointer;color:var(--accent);list-style:none;font-weight:500}
+.why summary::-webkit-details-marker{display:none}
+.why summary::before{content:'💡 '}
+.why p{margin:4px 0 0}
 .lk{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .lk a,.lk button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:13px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
 .lk a.rt{border-color:var(--c);color:var(--c);font-weight:700}
@@ -147,34 +151,3 @@ textarea{min-height:84px}
 .mk.on{transform:scale(1.3)}
 .mk.base{width:14px;height:14px;border-radius:2px;background:#0F1B26;border:2px solid #fff;transform:rotate(45deg);cursor:default}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:80;font-size:14px}
-
-
-
-#status.loading {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-#status.loading::before {
-  content: "";
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: howabout-spin 0.7s linear infinite;
-}
-
-@keyframes howabout-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #status.loading::before {
-    animation: none;
-  }
-}

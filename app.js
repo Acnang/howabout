@@ -97,6 +97,8 @@ const KEYMAP={'서울':'seoul','부산':'busan','제주':'jeju','강릉':'gangne
 const COMP_KO={solo:'혼자',couple:'연인',friends:'친구',family:'가족',parents:'부모님'};
 const PACE_KO={relaxed:'여유',normal:'보통',packed:'알차게'};
 const BUD_KO={tight:'알뜰',mid:'보통',lux:'럭셔리'};
+/* "아무 데나 뽑기" 룰렛용 후보: 내장 6개 도시 + 전 세계 인기 도시(해외는 지오코딩으로 검색됨) */
+const DICE_CITIES=['서울','부산','제주','강릉','전주','경주','도쿄','오사카','교토','후쿠오카','삿포로','타이베이','방콕','다낭','하노이','싱가포르','홍콩','발리','파리','런던','로마','바르셀로나','프라하','이스탄불','두바이','뉴욕','시드니'];
 
 /* ===== 유틸 ===== */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -443,11 +445,13 @@ function localHints(text){
   if(/실내|비\s*오|우천|rain|indoor/.test(t)){h.indoor=true;h.notes.push('실내 위주')}
   /* "~위주로/~중심으로/~만" 처럼 한 가지를 강하게 원하면 그 항목을 밀어주고, 다양성 패널티도 그 항목만 빼준다(아래 pickPlaces 참고) */
   const strong=/위주|중심|만\s*(가|보|다니|구경)|주로/.test(t);
-  if(/식당|음식점|레스토랑|밥집|맛집|먹|음식|미식|food|restaurant/.test(t)){add('food',strong?2.2:1.3,'맛집·식당 비중 올림');h.focus='food'}
-  if(/사진|감성|인스타|포토|photo/.test(t)){add('photo',strong?2.2:1.3,'포토 스폿 비중 올림');if(!h.focus)h.focus='photo'}
-  if(/조용|힐링|휴식|여유|산책|relax|quiet/.test(t)){add('heal',strong?2.2:1.3,'힐링 비중 올림');if(!h.focus)h.focus='heal'}
-  if(/액티비티|체험|등산|트레킹|활동|스포츠|adventure|hike/.test(t)){add('act',strong?2.2:1.3,'액티비티 비중 올림');if(!h.focus)h.focus='act'}
-  if(/역사|문화|박물관|미술|전시|유적|museum|history|culture/.test(t)){add('cult',strong?2.2:1.3,'문화 비중 올림');if(!h.focus)h.focus='cult'}
+  /* 장소 태그는 act/heal/food/cult/photo 5개뿐이라, 그 범주에 자연스럽게 들어가는 표현을 최대한 넓게 잡는다.
+     (예: '카페'는 전용 태그가 없어서 힐링에, '쇼핑'은 액티비티에, '시장'은 맛집에 가깝게 묶는 식) */
+  if(/식당|음식점|레스토랑|밥집|맛집|먹|음식|미식|시장|포장마차|길거리\s*음식|food|restaurant|market/.test(t)){add('food',strong?2.2:1.3,'맛집·식당 비중 올림');h.focus='food'}
+  if(/사진|감성|인스타|포토|야경|노을|일몰|전망대|뷰\s*맛집|photo|view/.test(t)){add('photo',strong?2.2:1.3,'포토 스폿 비중 올림');if(!h.focus)h.focus='photo'}
+  if(/조용|힐링|휴식|여유|산책|카페|커피|공원|온천|스파|바다|해변|relax|quiet|cafe|coffee|beach|spa/.test(t)){add('heal',strong?2.2:1.3,'힐링 비중 올림');if(!h.focus)h.focus='heal'}
+  if(/액티비티|체험|등산|트레킹|활동|스포츠|쇼핑|백화점|아울렛|놀이공원|워터파크|동물원|수족관|adventure|hike|shop/.test(t)){add('act',strong?2.2:1.3,'액티비티 비중 올림');if(!h.focus)h.focus='act'}
+  if(/역사|문화|박물관|미술|전시|유적|전통\s*마을|한옥|고궁|museum|history|culture/.test(t)){add('cult',strong?2.2:1.3,'문화 비중 올림');if(!h.focus)h.focus='cult'}
   if(/아이|아기|어린이|키즈|kids?|child/.test(t)){h.comp='family';h.notes.push('아이 동반으로 이해')}
   else if(/부모님|어르신|노부모|할머니|할아버지|elder|parents/.test(t)){h.comp='parents';h.notes.push('부모님과 동행으로 이해')}
   else if(/연인|커플|데이트|신혼|couple|honeymoon/.test(t)){h.comp='couple';h.notes.push('연인과 동행으로 이해')}
@@ -458,6 +462,9 @@ function localHints(text){
   if(/저렴|알뜰|가성비|무료|싸게|cheap|budget/.test(t)){h.budget='tight';h.notes.push('알뜰 예산')}
   else if(/럭셔리|고급|프리미엄|luxury/.test(t)){h.budget='lux';h.notes.push('럭셔리 예산')}
   if(/걷지 않|덜 걷|적게 걷|많이 걷지/.test(t)){h.pace=h.pace||'relaxed';h.notes.push('걷기 적게')}
+  /* AI 없이 키워드만으로 돌아가는 상황(AI 미설정)에서, 조건을 적었는데도 어느 범주에도 안 걸리면
+     그냥 조용히 무시하지 말고 왜 반영 안 됐는지 알려준다 */
+  if(t&&!h.notes.length&&!CFG.aiUrl)h.notes.push('이 조건은 바로 못 알아들었어요 (맛집·포토·힐링·액티비티·문화 / 동행·템포·예산 위주로 써주시면 더 잘 반영돼요)');
   return h;
 }
 async function askAI(ds,cond,f){
@@ -476,25 +483,71 @@ async function askAI(ds,cond,f){
   }finally{clearTimeout(to)}
 }
 function mergeAI(h,a,ds){
+  /* 키워드 매칭(localHints)이 이미 찾아낸 건 'AI가 못 찾았다'는 이유로 지우지 않는다.
+     AI는 키워드 매칭이 놓친 걸 보태주는 역할이고, 둘이 충돌하면 더 강한 쪽(더 큰 가중치/명시적 '위주로')을 쓴다.
+     (작은 모델일수록 summary는 맞게 쓰면서 weights는 밋밋하게 내는 경우가 있어서, 이전처럼 통째로 덮어쓰면
+      사람이 직접 "친구랑 식당 위주로"라고 또박또박 써도 AI 응답이 밍밍하면 그 조건이 사라져버렸다)*/
   const ids=new Set(ds.places.map(p=>p.id)),W=['act','heal','food','cult','photo'];
-  h.src='ai';h.notes=[];
-  if(a.summary)h.notes.push(String(a.summary).slice(0,120));
+  const localW=Object.assign({},h.w),localFocus=h.focus,localNotes=h.notes.slice();
+  const localComp=h.comp,localPace=h.pace,localBudget=h.budget,localIndoor=h.indoor;
+  h.src='ai';
+  h.notes=localNotes;
+  if(a.summary)h.notes.push('AI 해석: '+String(a.summary).slice(0,120));
   if(a.weights&&typeof a.weights==='object'){
-    h.w={};W.forEach(k=>{const v=+a.weights[k];if(isFinite(v))h.w[k]=Math.max(-1,Math.min(1.2,(v-1)*.8))});
-    /* AI가 한 취향을 뚜렷하게 밀면(1.6배 이상), 그 태그도 사람이 직접 입력했을 때처럼 다양성 패널티에서 빼준다 */
+    /* 키워드로 이미 올려둔 가중치(localW) 위에 AI 가중치를 더한다(교체 아님) */
+    const w={};W.forEach(k=>{const v=+a.weights[k],ai=isFinite(v)?Math.max(-1,Math.min(1.2,(v-1)*.8)):0;w[k]=(localW[k]||0)+ai});
+    h.w=w;
+    /* AI가 한 취향을 뚜렷하게 밀면(1.6배 이상) 다양성 패널티에서 빼주되, 사람이 "위주로/중심으로"처럼
+       명시적으로 지정한 focus는 AI가 그보다 더 강하게 다른 항목을 밀지 않는 한 그대로 유지한다 */
     let bestK=null,bestV=1.6;W.forEach(k=>{const v=+a.weights[k];if(isFinite(v)&&v>bestV){bestV=v;bestK=k}});
-    if(bestK)h.focus=bestK;else delete h.focus;
-  }else delete h.focus;
-  if(typeof a.indoor==='boolean')h.indoor=a.indoor;
-  ['boost','exclude'].forEach(k=>{if(Array.isArray(a[k]))h[k]=new Set(a[k].filter(x=>ids.has(x)))});
-  if(a.comp&&COMP_KO[a.comp])h.comp=a.comp;else delete h.comp;
-  if(a.pace&&PACE_KO[a.pace])h.pace=a.pace;else delete h.pace;
-  if(a.budget&&BUD_KO[a.budget])h.budget=a.budget;else delete h.budget;
+    h.focus=bestK||localFocus||undefined;
+    if(!h.focus)delete h.focus;
+  }
+  if(typeof a.indoor==='boolean')h.indoor=a.indoor||localIndoor;else h.indoor=localIndoor;
+  ['boost','exclude'].forEach(k=>{if(Array.isArray(a[k])&&a[k].length)h[k]=new Set(a[k].filter(x=>ids.has(x)))});
+  if(a.comp&&COMP_KO[a.comp])h.comp=a.comp;else if(localComp)h.comp=localComp;else delete h.comp;
+  if(a.pace&&PACE_KO[a.pace])h.pace=a.pace;else if(localPace)h.pace=localPace;else delete h.pace;
+  if(a.budget&&BUD_KO[a.budget])h.budget=a.budget;else if(localBudget)h.budget=localBudget;else delete h.budget;
   ds.places.forEach(p=>{
     if(a.names&&typeof a.names[p.id]==='string')p.nameKo=a.names[p.id].slice(0,40);
     if(a.desc&&typeof a.desc[p.id]==='string')p.desc=a.desc[p.id].slice(0,60);
   });
   return h;
+}
+
+/* ===== "왜 이 장소를 골랐을까" 설명 카드: tasteWeights의 가중치 공식을 그대로 설명문으로 풀어준다 ===== */
+function mbtiReasons(m){
+  return{
+    act:[[m[0]==='E'?.45:0,'외향(E)이라 활기찬 곳을 선호해서'],[m[2]==='T'?.15:0,'사고형(T)이라 목적이 뚜렷한 활동을 선호해서']],
+    heal:[[m[0]==='I'?.45:0,'내향(I)이라 차분한 곳을 선호해서'],[m[1]==='S'?.15:0,'감각형(S)이라 편안한 곳을 선호해서'],[m[2]==='F'?.3:0,'감정형(F)이라 힐링되는 분위기를 선호해서']],
+    food:[[m[0]==='E'?.2:0,'외향(E)이라 사람 많고 활기찬 맛집을 선호해서'],[m[1]==='S'?.3:0,'감각형(S)이라 확실한 먹거리를 선호해서']],
+    cult:[[m[1]==='N'?.25:0,'직관형(N)이라 이야기와 의미가 있는 곳을 선호해서'],[m[2]==='T'?.3:0,'사고형(T)이라 역사·배경이 있는 곳을 선호해서']],
+    photo:[[m[1]==='N'?.3:0,'직관형(N)이라 감성 있는 장면을 선호해서'],[m[2]==='F'?.2:0,'감정형(F)이라 분위기 좋은 곳을 선호해서']]
+  };
+}
+const COMP_WHY={
+  solo:{photo:'혼자 여행이라 사진 찍기 좋은 곳이라서',cult:'혼자 여행이라 자기 속도로 둘러볼 수 있는 곳이라서'},
+  couple:{photo:'연인과 함께라 분위기 좋은 곳이라서',heal:'연인과 함께라 여유롭게 걸을 수 있는 곳이라서',food:'연인과 함께라 같이 먹기 좋은 곳이라서'},
+  friends:{act:'친구와 함께라 같이 즐길 활동이 있는 곳이라서',food:'친구와 함께라 같이 먹기 좋은 곳이라서'},
+  family:{heal:'가족 동반이라 편안하게 둘러볼 수 있는 곳이라서',act:'가족 동반이라 함께 체험할 거리가 있는 곳이라서'},
+  parents:{cult:'부모님과 함께라 의미 있는 곳이라서',heal:'부모님과 함께라 편안하게 둘러볼 수 있는 곳이라서'}
+};
+function reasonFor(p,f,h,W){
+  const tags=p.tags.filter(t=>TAGS.includes(t));
+  if(!tags.length||!W)return'취향 점수가 높아서 골랐어요.';
+  let top=tags[0];for(const t of tags)if(W[t]>W[top])top=t;
+  const parts=[];
+  if(h&&h.focus===top)parts.push((h.src==='ai'?'AI가 해석한 조건':'입력하신 조건')+'에서 "'+TAG_KO[top]+' 위주"를 원하신다고 봐서 우선 골랐어요');
+  else{
+    const best=(mbtiReasons(f.mbti)[top]||[]).filter(r=>r[0]>0).sort((a,b)=>b[0]-a[0])[0];
+    parts.push(best?best[1]+' 골랐어요':TAG_KO[top]+' 비중이 높아서 골랐어요');
+  }
+  const cw=COMP_WHY[f.comp]&&COMP_WHY[f.comp][top];if(cw)parts.push(cw);
+  if(p.won!=null){
+    if(f.budget==='tight'&&p.won===0)parts.push('알뜰 예산이라 무료 장소를 우선했어요');
+    else if(f.budget==='lux'&&p.lv>=2)parts.push('럭셔리 예산이라 특별한 곳도 포함했어요');
+  }
+  return parts.join(' · ')+'.';
 }
 
 /* ===== 상태 ===== */
@@ -509,12 +562,32 @@ const OPT={
 };
 const MB=[['E','외향','I','내향'],['N','직관','S','감각'],['T','사고','F','감정'],['J','계획','P','즉흥']];
 const DEF={days:2,start:570,pace:'normal',budget:'mid',comp:'friends',pax:2,mbti:'ENFP',slider:0,move:'transit',radius:'auto'};
-let f=Object.assign({},DEF),q='서울',cond='',seed=7,ds=null,hints=localHints(''),plan=null,dayFilter=-1,sel=null,runId=0,geoAlts=[];
+let f=Object.assign({},DEF),q='서울',cond='',seed=7,ds=null,hints=localHints(''),plan=null,dayFilter=-1,sel=null,runId=0,geoAlts=[],wx=null;
 try{
   const s=JSON.parse(localStorage.getItem('howabout.v2')||'null');
   if(s&&s.f&&/^[EI][NS][TF][JP]$/.test(s.f.mbti||'')){f=Object.assign(f,s.f);q=s.q||q;cond=s.cond||'';seed=s.seed|0||seed}
 }catch(e){}
 const save=()=>{try{localStorage.setItem('howabout.v2',JSON.stringify({f,q,cond,seed}))}catch(e){}};
+
+/* ===== 일정 공유 링크 (URL 해시에 상태를 담아 전달) ===== */
+function encodeShare(){
+  try{return btoa(unescape(encodeURIComponent(JSON.stringify({q,cond,seed,f}))))}catch(e){return''}
+}
+function decodeShare(s){
+  try{const o=JSON.parse(decodeURIComponent(escape(atob(s))));if(o&&typeof o==='object')return o}catch(e){}
+  return null;
+}
+function readShareFromHash(){
+  const m=/[#&]s=([^&]+)/.exec(location.hash);
+  if(!m)return null;
+  const o=decodeShare(m[1]);
+  if(!o)return null;
+  if(o.q)q=String(o.q).slice(0,80);
+  if(typeof o.cond==='string')cond=o.cond.slice(0,300);
+  if(o.seed)seed=(+o.seed)||seed;
+  if(o.f&&typeof o.f==='object'&&/^[EI][NS][TF][JP]$/.test(o.f.mbti||''))f=Object.assign({},DEF,o.f);
+  return o;
+}
 
 /* ===== 패널 ===== */
 function seg(k,label,arr,cls){
@@ -522,7 +595,8 @@ function seg(k,label,arr,cls){
    arr.map(([v,t])=>'<button type="button" data-k="'+k+'" data-v="'+v+'" aria-pressed="'+(String(f[k])===String(v))+'">'+t+'</button>').join('')+'</div></div>';
 }
 function buildPanel(){
-  const quick=Object.keys(CITY_DATA).map(k=>'<button type="button" class="qc" data-q="'+CITY_DATA[k].n+'">'+CITY_DATA[k].n+'</button>').join('');
+  const quick=Object.keys(CITY_DATA).map(k=>'<button type="button" class="qc" data-q="'+CITY_DATA[k].n+'">'+CITY_DATA[k].n+'</button>').join('')+
+   '<button type="button" class="qc" id="dice">🎲 아무 데나 뽑기</button>';
   $('#panel').innerHTML=
    '<div class="g wide"><label for="dest">여행지 검색 (전 세계)</label>'+
    '<input id="dest" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="예: 도쿄, 파리, 제주 애월, Barcelona" value="'+esc(q)+'">'+
@@ -625,6 +699,7 @@ function dayHTML(d,i){
       (p.nameKo&&p.nameKo!==p.name?'<div class="ds">'+esc(p.name)+'</div>':'')+'<div class="ds">'+esc(p.desc||'')+'</div>'+
       '<div class="tg">'+p.tags.map(t=>'<span>'+TAG_KO[t]+'</span>').join('')+(r.warn?'<span class="w">마감 임박</span>':'')+(r.wait?'<span class="w">개장 대기 '+r.wait+'분</span>':'')+'</div>'+
       '<div class="mt"><span>운영 '+hrs(p)+(p.osm?' (추정 포함)':'')+'</span><span>'+r.stay+'분 머물기</span><span>'+(p.won!=null?'1인 약 '+wonF(p.won):'비용 '+LV[p.lv])+'</span><span data-rc="'+esc(p.key)+'"></span></div>'+
+      '<details class="why"><summary>왜 이 장소를 골랐을까요?</summary><p>'+esc(reasonFor(p,P.f,hints,P.W))+'</p></details>'+
       '<div class="lk"><a href="'+gmap(p)+'" target="_blank" rel="noopener">구글 지도</a>'+(inKorea(p)?'<a href="'+nmap(p)+'" target="_blank" rel="noopener">네이버 지도</a>':'')+'<button type="button" data-rv="'+esc(p.key)+'">후기</button></div></div></div>';
   });
   h+='<div class="lk" style="margin-top:10px"><a class="rt" href="'+gdir(P.base,d.order)+'" target="_blank" rel="noopener">이 날 경유지 길찾기 (구글 지도)</a></div></section>';
@@ -640,7 +715,7 @@ function render(){
     (P.hasCost?'<div><b>'+wonF(P.cost*f2.pax)+'</b><small>'+f2.pax+'명 예상 (입장·식비)</small></div>':'<div><b>유료 '+P.paid+'곳</b><small>무료 '+P.free+'곳 · 현지 요금은 직접 확인</small></div>');
   $('#tabs').innerHTML='<button type="button" data-tab="-1" aria-pressed="'+(dayFilter<0)+'">전체</button>'+P.days.map((d,i)=>'<button type="button" data-tab="'+i+'" aria-pressed="'+(dayFilter===i)+'">'+(i+1)+'일차</button>').join('');
   $('#days').innerHTML=P.days.map(dayHTML).join('');
-  drawMap();refreshBadges();
+  drawMap();refreshBadges();renderWeather();
 }
 function applyHintsToForm(){
   const ch=[];
@@ -661,6 +736,31 @@ function selectStop(i,j,scroll){
   if(row){row.classList.add('on');if(scroll)row.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
   if(mk)mk.classList.add('on');
   if(map&&plan){const p=plan.days[i]&&plan.days[i].order[j];if(p)try{map.easeTo({center:[p.lng,p.lat],duration:400})}catch(e){}}
+}
+
+/* ===== 날씨 연동 (Open-Meteo, 키 없이 무료·CORS 허용) ===== */
+const WMO={0:['맑음','☀️'],1:['대체로 맑음','🌤'],2:['구름 조금','⛅'],3:['흐림','☁️'],45:['안개','🌫'],48:['안개','🌫'],
+ 51:['이슬비','🌦'],53:['이슬비','🌦'],55:['이슬비','🌦'],56:['어는 이슬비','🌦'],57:['어는 이슬비','🌦'],
+ 61:['비','🌧'],63:['비','🌧'],65:['강한 비','🌧'],66:['어는 비','🌧'],67:['어는 비','🌧'],
+ 71:['눈','🌨'],73:['눈','🌨'],75:['강한 눈','🌨'],77:['싸락눈','🌨'],
+ 80:['소나기','🌦'],81:['소나기','🌦'],82:['강한 소나기','⛈'],85:['소낙눈','🌨'],86:['강한 소낙눈','🌨'],
+ 95:['뇌우','⛈'],96:['뇌우(우박)','⛈'],99:['뇌우(강한 우박)','⛈']};
+const WX_BAD=new Set([51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99]);
+async function fetchWeather(lat,lng){
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),6000);
+  try{
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lng+'&current=temperature_2m,precipitation,weather_code&timezone=auto',{signal:ctl.signal});
+    if(!r.ok)return null;
+    const j=await r.json(),c=j&&j.current;
+    if(!c||!isFinite(c.temperature_2m))return null;
+    return{temp:c.temperature_2m,code:c.weather_code,precip:c.precipitation||0};
+  }catch(e){return null}finally{clearTimeout(to)}
+}
+function renderWeather(){
+  const e=$('#wxnote');if(!e)return;
+  if(!plan||!wx){e.textContent='';return}
+  const info=WMO[wx.code]||['',''];
+  e.textContent='현지 날씨: '+Math.round(wx.temp)+'°C '+info[1]+' '+info[0]+(wx.precip>0?' · 강수 '+wx.precip+'mm':'')+' (실시간 추정)';
 }
 
 /* ===== 검색 실행 ===== */
@@ -685,6 +785,17 @@ async function run(opts){
       if(next.places.length<3){setStatus('후보지를 거의 찾지 못했어요. 탐색 반경을 넓히거나 더 큰 도시로 검색해 보세요.',true);return}
     }
     ds=next;dayFilter=-1;
+    wx=null;renderWeather();
+    fetchWeather(ds.center[0],ds.center[1]).then(w=>{
+      if(my!==runId||!w)return;
+      wx=w;
+      const bad=wx.precip>0.3||WX_BAD.has(wx.code)||wx.temp>=33||wx.temp<=-8;
+      if(bad&&!hints.indoor&&!/실내|비\s*오|우천|rain|indoor/.test(cond.toLowerCase())){
+        hints.indoor=true;hints.notes.push('현지 날씨를 보고 실내 위주로 조정함');
+        replan();
+        $('#hintnote').textContent=(hints.src==='ai'?'AI 해석: ':'기본 해석: ')+hints.notes.join(' · ');
+      }else renderWeather();
+    });
     hints=localHints(cond);
     let aiFail=false;
     if(CFG.aiUrl&&(cond||!ds.curated)){
@@ -896,12 +1007,18 @@ let ft=null;
 function flash(t){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');document.body.appendChild(e)}e.textContent=t;e.hidden=false;clearTimeout(ft);ft=setTimeout(()=>e.hidden=true,2600)}
 
 /* ===== 이벤트 ===== */
+const sharedState=readShareFromHash();
 buildPanel();
 $('#panel').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.q){$('#dest').value=b.dataset.q;run({scroll:true})}
   else if(b.dataset.alt!=null){const g=geoAlts[+b.dataset.alt];if(g){$('#dest').value=g.name.split(',')[0];run({geo:g,scroll:true})}}
   else if(b.id==='go')run({scroll:true});
+  else if(b.id==='dice'){
+    const cur=($('#dest').value||'').trim(),pool=DICE_CITIES.filter(c=>c!==cur);
+    const pick=pool[Math.floor(Math.random()*pool.length)]||DICE_CITIES[0];
+    $('#dest').value=pick;run({scroll:true});
+  }
   else if(b.dataset.k){const k=b.dataset.k;f[k]=(k==='days'||k==='start')?+b.dataset.v:b.dataset.v;if(k==='move')f.move=b.dataset.v;if(k==='radius'){syncPressed();save();return}replan();scrollToResults()}
   else if(b.dataset.m){const i=+b.dataset.m,a=f.mbti.split('');a[i]=b.dataset.v;f.mbti=a.join('');replan();scrollToResults()}
   else if(b.dataset.pax){f.pax=Math.max(1,Math.min(8,f.pax+ +b.dataset.pax));syncPressed();render();save()}
@@ -920,6 +1037,12 @@ $('#results').addEventListener('click',e=>{
 $('#shX').onclick=closeSheet;$('#scrim').onclick=closeSheet;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheetwrap').hidden)closeSheet()});
 $('#dlx').onclick=()=>{if(plan)exportXlsx()};$('#dlp').onclick=()=>{if(plan)exportPdf().catch(()=>flash('PDF를 만들지 못했어요.'))};
+$('#dlshare').onclick=async()=>{
+  if(!plan){flash('먼저 일정을 만들어 주세요.');return}
+  const url=location.origin+location.pathname+'#s='+encodeShare();
+  try{await navigator.clipboard.writeText(url);flash('공유 링크를 복사했어요.')}
+  catch(e){window.prompt('아래 링크를 복사하세요:',url)}
+};
 syncPressed();renderTaste();
-run({keepMove:true});
+run({keepMove:true,scroll:!!sharedState});
 fbInit();
