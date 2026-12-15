@@ -174,17 +174,34 @@ Fields to fill:
   };
 
   /* Cloudflare 자체 AI(Workers AI)를 쓴다 — 외부 서비스를 거치지 않고 Cloudflare 네트워크 안에서 바로 실행되기 때문에,
-     이전에 Gemini에서 겪던 "접속 위치를 오판해 거절하는" 문제 자체가 생기지 않는다. */
-  const model = env.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct';
+     이전에 Gemini에서 겪던 "접속 위치를 오판해 거절하는" 문제 자체가 생기지 않는다.
+     주의: Cloudflare가 수시로 모델 카탈로그를 바꾸면서 특정 모델을 deprecated 시키는 경우가 있다(2026-12 기준 실사례:
+     llama-3.1-8b-instruct가 내부적으로 'infire-' 변종으로 리다이렉트되었다가 그 변종이 deprecated됨).
+     그래서 요청한 모델이 deprecated라는 에러가 오면, 코드를 다시 배포할 필요 없이 자동으로 대체 모델로 한 번 더
+     시도한다. 계속 실패하면 AI_MODEL 환경변수를 https://developers.cloudflare.com/workers-ai/models/ 에서
+     확인한 현재 사용 가능한 모델 id로 바꿔주면 된다. */
+  const MODEL_FALLBACK = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+  const model = env.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fp8';
+  const callAI = (m) => env.AI.run(m, {
+    messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
+    response_format: { type: 'json_schema', json_schema: schema }
+  });
   let out;
   try {
-    out = await env.AI.run(model, {
-      messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
-      response_format: { type: 'json_schema', json_schema: schema }
-    });
+    out = await callAI(model);
   } catch (e) {
-    console.log('workers-ai error', e && e.message);
-    return json({ error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502);
+    const msg = String(e && e.message || e);
+    if (/deprecat/i.test(msg) && model !== MODEL_FALLBACK) {
+      console.log('workers-ai model deprecated, retrying with fallback', model, '->', MODEL_FALLBACK);
+      try { out = await callAI(MODEL_FALLBACK); }
+      catch (e2) {
+        console.log('workers-ai fallback error', e2 && e2.message);
+        return json({ error: 'upstream', detail: String(e2 && e2.message || e2).slice(0, 200) }, 502);
+      }
+    } else {
+      console.log('workers-ai error', msg);
+      return json({ error: 'upstream', detail: msg.slice(0, 200) }, 502);
+    }
   }
 
   let a = out && out.response;
