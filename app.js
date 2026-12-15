@@ -492,7 +492,11 @@ function mergeAI(h,a,ds){
   const localComp=h.comp,localPace=h.pace,localBudget=h.budget,localIndoor=h.indoor;
   h.src='ai';
   h.notes=localNotes;
-  if(a.summary)h.notes.push('AI 해석: '+String(a.summary).slice(0,120));
+  /* 화면에 보여줄 때(#hintnote) hints.src==='ai'면 'AI 해석: ' 접두어를 거기서 한 번 붙여주므로,
+     여기서 또 붙이면 "AI 해석: AI 해석: ..."처럼 두 번 찍히는 버그가 생긴다 — 그래서 원문만 넣는다.
+     또 작은 모델이 가끔 "No"/"Yes"처럼 의미 없는 한 단어만 내놓는 경우가 있어서, 그런 건 걸러낸다. */
+  const sm=a.summary?String(a.summary).trim():'';
+  if(sm.length>1&&!/^(yes|no|ok|okay|none|n\/a)\.?$/i.test(sm))h.notes.push(sm.slice(0,120));
   if(a.weights&&typeof a.weights==='object'){
     /* 키워드로 이미 올려둔 가중치(localW) 위에 AI 가중치를 더한다(교체 아님) */
     const w={};W.forEach(k=>{const v=+a.weights[k],ai=isFinite(v)?Math.max(-1,Math.min(1.2,(v-1)*.8)):0;w[k]=(localW[k]||0)+ai});
